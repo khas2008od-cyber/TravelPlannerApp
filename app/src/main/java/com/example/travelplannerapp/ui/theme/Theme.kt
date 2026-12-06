@@ -1,57 +1,55 @@
 package com.example.travelplannerapp.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+// Основные цвета приложения
+object FitnessColors {
+    val Background = Color(0xFF000000)
+    val Surface = Color(0xFF1C1C1E)
+    val SurfaceElevated = Color(0xFF2C2C2E)
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    val Pink = Color(0xFFFF2D55)
+    val Green = Color(0xFFB8F500)
+    val Cyan = Color(0xFF32D7F3)
+    val Orange = Color(0xFFFF9F0A)
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFF98989D)
+}
+
+private val FitnessColorScheme = darkColorScheme(
+    primary = FitnessColors.Pink,
     onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+
+    secondary = FitnessColors.Green,
+    onSecondary = Color.Black,
+
+    tertiary = FitnessColors.Cyan,
+    onTertiary = Color.Black,
+
+    background = FitnessColors.Background,
+    onBackground = FitnessColors.TextPrimary,
+
+    surface = FitnessColors.Surface,
+    onSurface = FitnessColors.TextPrimary,
+
+    surfaceVariant = FitnessColors.SurfaceElevated,
+    onSurfaceVariant = FitnessColors.TextSecondary,
+
+    error = FitnessColors.Orange
 )
 
 @Composable
 fun TravelPlannerAppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = FitnessColorScheme,
         typography = Typography,
         content = content
     )
