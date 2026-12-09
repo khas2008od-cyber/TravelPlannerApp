@@ -1,541 +1,456 @@
 package com.example.travelplannerapp
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.travelplannerapp.domain.ActualExpenseRepository
+import com.example.travelplannerapp.domain.RoutePointRepository
 import com.example.travelplannerapp.ui.theme.FitnessColors
-import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.combine
+import org.koin.compose.koinInject
+import java.util.Locale
 
-private val NeonPurple = Color(0xFFBF5AF2)
-
-private data class ExpenseCategoryPreview(
-    val name: String,
-    val percentage: Float,
-    val color: Color
+private data class DashboardTripFinance(
+    val currency: String,
+    val budget: Double,
+    val planned: Double,
+    val actual: Double
 )
 
-private val previewCategories = listOf(
-    ExpenseCategoryPreview(
-        "Транспорт",
-        0.20f,
-        FitnessColors.Pink
-    ),
-    ExpenseCategoryPreview(
-        "Житло та харчування",
-        0.70f,
-        FitnessColors.Green
-    ),
-    ExpenseCategoryPreview(
-        "Екскурсії",
-        0.10f,
-        FitnessColors.Cyan
-    )
+private data class DashboardCountryFact(
+    val country: String,
+    val city: String,
+    val fact: String,
+    val color: Color
 )
 
 @Composable
 fun DashboardExtras(
-    trips: List<Trip>,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-
-        DashboardSectionTitle(
-            title = "Активність",
-            subtitle = "Фінансовий огляд подорожей"
-        )
-
-        FinancialActivityCard(trips)
-
-        CategoryPreviewCard()
-
-        DashboardSectionTitle(
-            title = "Відкривай світ",
-            subtitle = "Цікаві факти про країни"
-        )
-
-        CountryFactsSection()
-    }
-}
-
-@Composable
-private fun DashboardSectionTitle(
-    title: String,
-    subtitle: String
-) {
-    Column {
-        Text(
-            text = title,
-            fontSize = 25.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-
-        Spacer(Modifier.height(5.dp))
-
-        Text(
-            text = subtitle,
-            fontSize = 13.sp,
-            color = FitnessColors.TextSecondary
-        )
-    }
-}
-
-@Composable
-private fun FinancialActivityCard(
     trips: List<Trip>
 ) {
-    val totalBudget = trips.sumOf { it.budget }
-    val totalSpent = trips.sumOf { trip ->
-        trip.expenses.sumOf { it.amount }
+    val expenseRepository =
+        koinInject<ActualExpenseRepository>()
+
+    val routeRepository =
+        koinInject<RoutePointRepository>()
+
+    val userTrips = trips.filter {
+        it.source == "USER"
     }
 
-    val remaining = totalBudget - totalSpent
+    var finances by remember(userTrips) {
+        mutableStateOf<List<DashboardTripFinance>>(emptyList())
+    }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = FitnessColors.Surface
-        )
+    var isLoading by remember(userTrips) {
+        mutableStateOf(userTrips.isNotEmpty())
+    }
+
+    var hasError by remember(userTrips) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(
+        userTrips,
+        expenseRepository,
+        routeRepository
     ) {
-        Column(
-            modifier = Modifier.padding(22.dp)
-        ) {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "ФІНАНСОВА АКТИВНІСТЬ",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    color = FitnessColors.TextSecondary
-                )
-
-                Text(
-                    text = "●",
-                    fontSize = 20.sp,
-                    color = NeonPurple
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            Text(
-                text = "${totalSpent.roundToInt()} €",
-                fontSize = 43.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Text(
-                text = "Витрачено за всі подорожі",
-                fontSize = 13.sp,
-                color = FitnessColors.TextSecondary
-            )
-
-            Spacer(Modifier.height(22.dp))
-
-            val progress = if (totalBudget > 0) {
-                (totalSpent / totalBudget)
-                    .toFloat()
-                    .coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .background(
-                        FitnessColors.SurfaceElevated,
-                        RoundedCornerShape(20.dp)
-                    )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .fillMaxHeight()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    FitnessColors.Pink,
-                                    NeonPurple
-                                )
-                            ),
-                            RoundedCornerShape(20.dp)
-                        )
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                FinancialValue(
-                    label = "Загальний бюджет",
-                    value = "${totalBudget.roundToInt()} €",
-                    color = Color.White
-                )
-
-                FinancialValue(
-                    label = "Залишок",
-                    value = "${remaining.roundToInt()} €",
-                    color = if (remaining < 0) {
-                        FitnessColors.Pink
-                    } else {
-                        FitnessColors.Green
-                    }
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Text(
-                text = "Дані всіх збережених подорожей",
-                fontSize = 11.sp,
-                color = FitnessColors.TextSecondary
-            )
+        if (userTrips.isEmpty()) {
+            finances = emptyList()
+            isLoading = false
+            return@LaunchedEffect
         }
-    }
-}
 
-@Composable
-private fun FinancialValue(
-    label: String,
-    value: String,
-    color: Color
-) {
-    Column {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = FitnessColors.TextSecondary
-        )
+        try {
+            val flows = userTrips.map { trip ->
 
-        Spacer(Modifier.height(5.dp))
+                combine(
+                    routeRepository.observePlannedTotal(trip.id),
+                    expenseRepository.observeActualTotal(trip.id)
+                ) { planned, actual ->
 
-        Text(
-            text = value,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-    }
-}
-
-@Composable
-private fun CategoryPreviewCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = FitnessColors.Surface
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(22.dp)
-        ) {
-
-            Text(
-                text = "Структура витрат",
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Spacer(Modifier.height(5.dp))
-
-            Text(
-                text = "Демо-розподіл за категоріями",
-                fontSize = 12.sp,
-                color = FitnessColors.TextSecondary
-            )
-
-            Spacer(Modifier.height(22.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(17.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                previewCategories.forEach { category ->
-
-                    Box(
-                        modifier = Modifier
-                            .weight(category.percentage)
-                            .fillMaxHeight()
-                            .background(
-                                category.color,
-                                RoundedCornerShape(6.dp)
-                            )
+                    DashboardTripFinance(
+                        currency = trip.currency.uppercase(),
+                        budget = trip.budget,
+                        planned = planned,
+                        actual = actual
                     )
                 }
             }
 
-            Spacer(Modifier.height(25.dp))
+            combine(flows) { values ->
+                values.toList()
+            }.collect { values ->
+                finances = values
+                isLoading = false
+                hasError = false
+            }
 
-            previewCategories.forEach { category ->
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            isLoading = false
+            hasError = true
+        }
+    }
 
-                CategoryRow(category)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
 
-                Spacer(Modifier.height(18.dp))
+        Text(
+            text = "Фінансова статистика",
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = FitnessColors.Green
+                    )
+                }
+            }
+
+            hasError -> {
+                Text(
+                    text = "Не вдалося завантажити статистику",
+                    color = FitnessColors.Pink,
+                    fontSize = 13.sp
+                )
+            }
+
+            finances.isEmpty() -> {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = FitnessColors.Surface
+                    )
+                ) {
+                    Text(
+                        text = "Створіть подорож, щоб відстежувати бюджет.",
+                        modifier = Modifier.padding(20.dp),
+                        color = FitnessColors.TextSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            else -> {
+                finances.groupBy {
+                    it.currency
+                }.toSortedMap().forEach { (currency, values) ->
+
+                    DashboardFinanceCard(
+                        currency = currency,
+                        budget = values.sumOf { it.budget },
+                        planned = values.sumOf { it.planned },
+                        actual = values.sumOf { it.actual }
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "Відкривай світ",
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "Цікаві факти про країни",
+            color = FitnessColors.TextSecondary,
+            fontSize = 13.sp
+        )
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(dashboardCountryFacts()) { fact ->
+                DashboardCountryCard(fact)
             }
         }
     }
 }
 
 @Composable
-private fun CategoryRow(
-    category: ExpenseCategoryPreview
+private fun DashboardFinanceCard(
+    currency: String,
+    budget: Double,
+    planned: Double,
+    actual: Double
 ) {
-    Column {
+    val symbol = currency.currencySymbol()
+    val remaining = budget - actual
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Box(
-                modifier = Modifier
-                    .size(11.dp)
-                    .background(
-                        category.color,
-                        RoundedCornerShape(4.dp)
-                    )
-            )
-
-            Spacer(Modifier.width(10.dp))
-
-            Text(
-                text = category.name,
-                modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                color = Color.White
-            )
-
-            Text(
-                text = "${(category.percentage * 100).roundToInt()}%",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = category.color
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .background(
-                    FitnessColors.SurfaceElevated,
-                    RoundedCornerShape(10.dp)
-                )
-        ) {
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(category.percentage)
-                    .fillMaxHeight()
-                    .background(
-                        category.color,
-                        RoundedCornerShape(10.dp)
-                    )
-            )
-        }
+    val progress = if (budget > 0.0) {
+        (actual / budget).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
     }
-}
 
-private data class CountryFact(
-    val country: String,
-    val city: String,
-    val fact: String,
-    val colors: List<Color>,
-    val accent: Color
-)
-
-private val countryFacts = listOf(
-    CountryFact(
-        country = "ФРАНЦІЯ",
-        city = "Paris",
-        fact = "Лувр спочатку був середньовічною фортецею.",
-        colors = listOf(
-            Color(0xFF341B54),
-            Color(0xFF111025),
-            Color(0xFF08070E)
-        ),
-        accent = NeonPurple
-    ),
-    CountryFact(
-        country = "ІТАЛІЯ",
-        city = "Rome",
-        fact = "Купол Пантеону зберігся з часів Стародавнього Риму.",
-        colors = listOf(
-            Color(0xFF533123),
-            Color(0xFF271824),
-            Color(0xFF100D13)
-        ),
-        accent = FitnessColors.Orange
-    ),
-    CountryFact(
-        country = "ЧЕХІЯ",
-        city = "Prague",
-        fact = "Празький астрономічний годинник встановили у 1410 році.",
-        colors = listOf(
-            Color(0xFF123E46),
-            Color(0xFF10212D),
-            Color(0xFF080F19)
-        ),
-        accent = FitnessColors.Cyan
-    )
-)
-
-@Composable
-private fun CountryFactsSection() {
-    LazyRow(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(end = 20.dp)
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = FitnessColors.Surface
+        )
     ) {
-        items(countryFacts) { fact ->
-            CountryFactCard(fact)
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+
+            Text(
+                text = "ЗАГАЛЬНИЙ БЮДЖЕТ · $currency",
+                color = FitnessColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+
+            Text(
+                text = dashboardMoney(budget, symbol),
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp),
+                color = if (actual > budget) {
+                    FitnessColors.Pink
+                } else {
+                    FitnessColors.Green
+                },
+                trackColor = FitnessColors.SurfaceElevated
+            )
+
+            DashboardFinanceRow(
+                title = "Заплановано",
+                amount = planned,
+                symbol = symbol,
+                color = FitnessColors.Cyan
+            )
+
+            DashboardFinanceRow(
+                title = "Фактично витрачено",
+                amount = actual,
+                symbol = symbol,
+                color = FitnessColors.Green
+            )
+
+            HorizontalDivider(
+                color = FitnessColors.SurfaceElevated
+            )
+
+            DashboardFinanceRow(
+                title = if (remaining >= 0.0) {
+                    "Залишок бюджету"
+                } else {
+                    "Перевищення бюджету"
+                },
+                amount = kotlin.math.abs(remaining),
+                symbol = symbol,
+                color = if (remaining >= 0.0) {
+                    FitnessColors.Green
+                } else {
+                    FitnessColors.Pink
+                }
+            )
+
+            if (planned > budget) {
+                Text(
+                    text = "Заплановані витрати перевищують бюджет.",
+                    color = FitnessColors.Pink,
+                    fontSize = 12.sp
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun CountryFactCard(
-    fact: CountryFact
+private fun DashboardFinanceRow(
+    title: String,
+    amount: Double,
+    symbol: String,
+    color: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            color = FitnessColors.TextSecondary,
+            fontSize = 13.sp
+        )
+
+        Text(
+            text = dashboardMoney(amount, symbol),
+            color = color,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun DashboardCountryCard(
+    fact: DashboardCountryFact
 ) {
     Box(
         modifier = Modifier
-            .width(265.dp)
-            .height(235.dp)
+            .width(200.dp)
+            .height(220.dp)
             .background(
-                brush = Brush.linearGradient(fact.colors),
-                shape = RoundedCornerShape(26.dp)
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fact.color.copy(alpha = 0.35f),
+                        FitnessColors.Surface
+                    )
+                ),
+                shape = RoundedCornerShape(24.dp)
             )
     ) {
-
-        // Декоративна абстрактна композиція
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val cx = size.width * 0.76f
-            val cy = size.height * 0.36f
-            val radius = size.width * 0.28f
-
-            drawCircle(
-                color = fact.accent.copy(alpha = 0.13f),
-                radius = radius * 1.45f,
-                center = Offset(cx, cy)
-            )
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        fact.accent.copy(alpha = 0.85f),
-                        fact.accent.copy(alpha = 0.1f),
-                        Color.Transparent
-                    ),
-                    center = Offset(cx, cy),
-                    radius = radius
-                ),
-                radius = radius,
-                center = Offset(cx, cy)
-            )
-
-            drawCircle(
-                color = Color.White.copy(alpha = 0.28f),
-                radius = radius * 0.75f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 2.dp.toPx())
-            )
-
-            drawCircle(
-                color = Color.White.copy(alpha = 0.12f),
-                radius = radius * 1.12f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 1.dp.toPx())
-            )
-
-            drawRect(
-                color = fact.accent.copy(alpha = 0.13f),
-                topLeft = Offset(
-                    size.width * 0.08f,
-                    size.height * 0.67f
-                ),
-                size = Size(
-                    size.width * 0.85f,
-                    2.dp.toPx()
-                )
-            )
-        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
 
             Text(
-                text = fact.country,
-                fontSize = 11.sp,
-                letterSpacing = 2.sp,
+                text = fact.country.uppercase(),
+                color = Color.White,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.75f)
+                letterSpacing = 1.sp
             )
 
-            Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(70.dp),
+                contentAlignment = Alignment.Center
+            ) {
 
-                Text(
-                    text = fact.city,
-                    fontSize = 31.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-
-                Spacer(Modifier.height(9.dp))
-
-                Text(
-                    text = fact.fact,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                Box(
+                    modifier = Modifier
+                        .size(65.dp)
+                        .background(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    fact.color,
+                                    Color.Transparent
+                                )
+                            ),
+                            shape = RoundedCornerShape(50)
+                        )
                 )
             }
+
+            Text(
+                text = fact.city,
+                color = Color.White,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = fact.fact,
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
         }
     }
+}
+
+private fun dashboardCountryFacts(): List<DashboardCountryFact> {
+    return listOf(
+
+        DashboardCountryFact(
+            country = "Франція",
+            city = "Париж",
+            fact = "Лувр спочатку був середньовічною фортецею.",
+            color = Color(0xFFA855F7)
+        ),
+
+        DashboardCountryFact(
+            country = "Італія",
+            city = "Рим",
+            fact = "Купол Пантеону зберігся ще з часів Стародавнього Риму.",
+            color = Color(0xFFFF914D)
+        ),
+
+        DashboardCountryFact(
+            country = "Іспанія",
+            city = "Мадрид",
+            fact = "Мадрид є столицею Іспанії з 1561 року.",
+            color = Color(0xFFFF375F)
+        ),
+
+        DashboardCountryFact(
+            country = "Японія",
+            city = "Токіо",
+            fact = "Раніше Токіо мав назву Едо.",
+            color = Color(0xFF32D7F3)
+        ),
+
+        DashboardCountryFact(
+            country = "Німеччина",
+            city = "Берлін",
+            fact = "Берлінська стіна впала у 1989 році.",
+            color = Color(0xFF34C759)
+        ),
+
+        DashboardCountryFact(
+            country = "Україна",
+            city = "Київ",
+            fact = "Софійський собор є пам'яткою Світової спадщини ЮНЕСКО.",
+            color = Color(0xFF0A84FF)
+        )
+    )
+}
+
+private fun dashboardMoney(
+    amount: Double,
+    symbol: String
+): String {
+    return String.format(
+        Locale.getDefault(),
+        "%,.2f %s",
+        amount,
+        symbol
+    )
 }
